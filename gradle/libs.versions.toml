@@ -10,7 +10,7 @@ kotlin = "2.4.21"
 # Use `<version>+<mc>` for a release or `<version>+<mc>-SNAPSHOT` to track nextgen.
 liquidbounce = "0.42.0+26.3"
 
-wplauncher-helper = "1.0.6"
+wplauncher-helper = "1.0.7"
 ktor = "3.6.0"
 
 [libraries]
