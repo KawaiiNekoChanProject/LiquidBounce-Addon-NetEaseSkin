@@ -35,7 +35,8 @@ dependencies {
 
     implementation(libs.liquidbounce)
 
-    jij(libs.wplauncher.helper)
+    jij(libs.wpflauncher.protocol)
+    jij(libs.i4399.ocr)
     jij(libs.ktor.client.java)
 }
 

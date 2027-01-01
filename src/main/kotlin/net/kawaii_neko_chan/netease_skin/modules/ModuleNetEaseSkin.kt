@@ -5,7 +5,6 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -23,10 +22,10 @@ import net.minecraft.core.ClientAsset
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.player.PlayerModelType
 import net.minecraft.world.entity.player.PlayerSkin
-import net.nekocurit.x19.WPLauncherAPI
-import net.nekocurit.x19.WPLauncherAccountAPI
+import net.nekocurit.mc.cookie.MCCookieRaw
+import net.nekocurit.x19.X19API
+import net.nekocurit.x19.X19UserAPI
 import net.nekocurit.x19.api.getSelfDetail
-import net.nekocurit.x19.data.cookie.WPLauncherCookieRaw
 import net.nekocurit.x19.data.skin.X19DefaultSkins
 import net.nekocurit.x19.data.skin.X19Skin
 import net.nekocurit.x19.extensions.getSkinFromUUID
@@ -37,24 +36,22 @@ import kotlin.time.Duration.Companion.seconds
 
 object ModuleNetEaseSkin : ClientModule("NetEaseSkin", ModuleCategories.MISC) {
 
-    val cookie by text("Cookie", "")
+    private val cookie by text("Cookie", "")
     val self by boolean("Self", false)
-
 
     @JvmField
     val defaultSkin = DefaultPlayerSkin.getDefaultSkin()
 
-    var job: Job? = null
-    var session: WPLauncherAccountAPI? = null
+    var session: X19UserAPI? = null
     val skins = hashMapOf<ULong, NativeImage>()
     val playerSkins = hashMapOf<UUID, PlayerSkin>()
     val queue = Channel<UUID>(Channel.UNLIMITED)
 
     override fun onEnabled() {
-        job = ioScope.launch {
+        ioScope.launch {
             runCatching {
                 runCatching { session?.getSelfDetail() }.onFailure { session = null }
-                if (session == null) session = WPLauncherAPI.newInstance().login(WPLauncherCookieRaw(cookie))
+                if (session == null) session = X19API.newInstance().login(MCCookieRaw(cookie))
             }
                 .onSuccess {
                     val session = session ?: return@onSuccess
@@ -115,11 +112,6 @@ object ModuleNetEaseSkin : ClientModule("NetEaseSkin", ModuleCategories.MISC) {
                     enabled = false
                 }
         }
-    }
-
-    override fun onDisabled() {
-        job?.cancel()
-        job = null
     }
 
     @JvmStatic
