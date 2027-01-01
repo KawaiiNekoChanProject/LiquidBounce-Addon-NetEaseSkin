@@ -1,9 +1,9 @@
 package net.kawaii_neko_chan.netease_skin.modules
 
 import com.mojang.blaze3d.platform.NativeImage
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.utils.io.jvm.javaio.toInputStream
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.utils.io.jvm.javaio.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -22,7 +22,11 @@ import net.minecraft.core.ClientAsset
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.player.PlayerModelType
 import net.minecraft.world.entity.player.PlayerSkin
+import net.nekocurit.i4399.game_sdk.I4399GameSDKAPI
+import net.nekocurit.i4399.game_sdk.config.CONFIG_NET_EASE_MC
+import net.nekocurit.i4399_ocr.I4399Ocr
 import net.nekocurit.mc.cookie.MCCookieRaw
+import net.nekocurit.mpay.UniSdkMpay
 import net.nekocurit.x19.X19API
 import net.nekocurit.x19.X19UserAPI
 import net.nekocurit.x19.api.getSelfDetail
@@ -36,7 +40,8 @@ import kotlin.time.Duration.Companion.seconds
 
 object ModuleNetEaseSkin : ClientModule("NetEaseSkin", ModuleCategories.MISC) {
 
-    private val cookie by text("Cookie", "")
+    private val username by text("Username", "")
+    private val password by text("Password", "")
     val self by boolean("Self", false)
 
     @JvmField
@@ -51,7 +56,7 @@ object ModuleNetEaseSkin : ClientModule("NetEaseSkin", ModuleCategories.MISC) {
         ioScope.launch {
             runCatching {
                 runCatching { session?.getSelfDetail() }.onFailure { session = null }
-                if (session == null) session = X19API.newInstance().login(MCCookieRaw(cookie))
+                if (session == null) session = login()
             }
                 .onSuccess {
                     val session = session ?: return@onSuccess
@@ -99,8 +104,8 @@ object ModuleNetEaseSkin : ClientModule("NetEaseSkin", ModuleCategories.MISC) {
                                         playerSkins.remove(next)
                                     }
                                 }
-                                .onSuccess { entity ->
-                                    logger.info("成功获取 玩家[UUID=$next] 的 皮肤数据[id=${entity.id}, url=${entity.url}, mode=${entity.mode}]")
+                                .onSuccess { (val id, val mode, val url) ->
+                                    logger.info("成功获取 玩家[UUID=$next] 的 皮肤数据[id=$id, url=$url, mode=$mode]")
                                 }
 
                         }
@@ -108,10 +113,29 @@ object ModuleNetEaseSkin : ClientModule("NetEaseSkin", ModuleCategories.MISC) {
                 }
                 .onFailure { e ->
                     logger.error("登陆启动器账号失败", e)
-                    chat(regular(message("cookieInvalid", e.message ?: "未知错误")))
+                    chat(regular(message("cookieInvalid", e.message ?: e.toString())))
                     enabled = false
                 }
         }
+    }
+
+    suspend fun login(): X19UserAPI {
+        require(username.isNotEmpty()) { "用户名为空" }
+
+        val state = when {
+            username.contains("@") -> UniSdkMpay.newInstance()
+                .let { m ->
+                    val device = m.registerDevice()
+                    m.login(device, username, password).toCookie(device)
+                }
+            username.startsWith("{") -> MCCookieRaw(username)
+            else -> I4399GameSDKAPI.newInstance(CONFIG_NET_EASE_MC)
+                .let { i ->
+                    i.registerDevice()
+                    i.login(username, password, I4399Ocr::ocr) { error("账号尚未完成实名认证") }
+                }
+        }
+        return X19API.newInstance().login(state)
     }
 
     @JvmStatic
